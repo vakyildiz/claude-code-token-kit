@@ -1,0 +1,26 @@
+# Proje: <ad>
+
+<Tek paragraf: bu proje ne yapar, hangi yigin.>
+
+## Komutlar
+- Test: `npm test 2>&1 | tail -30`
+- Lint: `npm run lint`
+- Build: `npm run build`
+
+## Kurallar
+- Degisiklikten once ilgili testi oku.
+- Buyuk dosyalari tam okuma; grep/sed ile hedefli oku.
+- Yeni bagimlilik eklemeden once sor.
+
+## Detay referanslari
+Detayi buraya yazma, referans ver:
+- Mimari: @docs/architecture.md
+- API sozlesmeleri: @docs/api.md
+- Gecmis dersler: @docs/lessons-learned.md
+
+# Compact instructions
+Aktif gorevi, kalan TODO listesini ve son kod degisikliklerini koru.
+Test ciktilarini ve kesif adimlarini at.
+
+<!-- SINIR: 200 satir. Bu dosya her oturumda, her istekte context'e girer.
+     200'e yaklasinca eski maddeleri docs/lessons-learned.md'ye tasi, @referans birak. -->

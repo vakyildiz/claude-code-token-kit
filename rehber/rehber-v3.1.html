@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Claude Code Token Yönetimi v3.1</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", Arial, Helvetica, sans-serif; font-size: 9.3pt; line-height: 1.5; color: #1a1a1a; margin: 0; }
+h1 { font-size: 21pt; margin: 0 0 4px; letter-spacing: -0.4px; }
+h1 + .sub { font-size: 11pt; color: #555; margin-bottom: 14px; font-weight: 500; }
+h2 { font-size: 13pt; margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid #1a1a1a; page-break-after: avoid; }
+h3 { font-size: 10.4pt; margin: 15px 0 6px; page-break-after: avoid; }
+p { margin: 6px 0; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 8.6pt; page-break-inside: avoid; }
+th { background: #f0f0f0; text-align: left; font-weight: 600; }
+th, td { border: 1px solid #c8c8c8; padding: 5px 7px; vertical-align: top; }
+td.k { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; white-space: nowrap; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.3pt; background: #f2f2f2; padding: 1px 4px; border-radius: 2px; }
+pre { background: #f7f7f7; border: 1px solid #ddd; border-left: 3px solid #666; padding: 8px 10px; font-family: "DejaVu Sans Mono", monospace; font-size: 7.9pt; line-height: 1.45; overflow-wrap: break-word; white-space: pre-wrap; margin: 8px 0; page-break-inside: avoid; }
+.box { border: 1px solid #bbb; background: #fafafa; padding: 8px 11px; margin: 10px 0; page-break-inside: avoid; }
+.box.warn { border-left: 4px solid #a33; background: #fdf4f4; }
+.box.new { border-left: 4px solid #2a6; background: #f3faf6; }
+.box.tip { border-left: 4px solid #36c; background: #f3f7fd; }
+.box .lbl { font-weight: 700; font-size: 8.4pt; letter-spacing: 0.4px; text-transform: uppercase; display: block; margin-bottom: 3px; }
+.box.warn .lbl { color: #a33; } .box.new .lbl { color: #1d7a4c; } .box.tip .lbl { color: #2457a8; }
+ul, ol { margin: 6px 0 10px; padding-left: 20px; } li { margin: 3px 0; }
+.toc { column-count: 2; column-gap: 24px; font-size: 9pt; }
+.toc ol { padding-left: 22px; margin: 0; }
+.meta { font-size: 8.2pt; color: #666; border-top: 1px solid #ddd; padding-top: 6px; margin-top: 4px; }
+.pb { page-break-before: always; }
+.tag { display: inline-block; font-size: 7.2pt; font-weight: 700; background: #2a6; color: #fff; padding: 1px 5px; border-radius: 2px; vertical-align: 1px; margin-left: 5px; letter-spacing: 0.3px; }
+.tag.fix { background: #a33; }
+.hdr { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:3px solid #1a1a1a; padding-bottom:8px; margin-bottom:14px;}
+.hdr .v { font-size:8.6pt; color:#555; text-align:right; line-height:1.4;}
+</style></head><body>
+
+<div class="hdr">
+  <div><h1>Claude Code Token Yönetimi</h1><div class="sub">Pratik Kılavuz</div></div>
+  <div class="v"><b>Versiyon 3.1</b><br>Ekim 2026<br>Referans: Claude Code v2.1.305+</div>
+</div>
+
+<p>Claude Code oturumlarında token verimliliği, context yönetimi ve maliyet için alışkanlıklar, ayarlar ve mekanik kısıtlar.</p>
+
+<div class="box"><span class="lbl">Kapsam ve doğrulama</span>
+Kapsam: Claude Code CLI aracı. claude.ai web arayüzü ve doğrudan API kullanımı bu rehberin kapsamı dışındadır.
+Komut, bayrak, hook olayı, subagent alanı ve model takma adları resmî dokümantasyondan (code.claude.com/docs) <b>25 Ekim 2026</b> tarihinde doğrulanmıştır.
+Context yüzdeleri ve iş akışı alışkanlıkları başlangıç önerisidir; kendi işine göre ayarla.
+</div>
+
+<div class="box warn"><span class="lbl">v3.0'dan v3.1'e neler değişti</span>
+<ol style="margin:4px 0 0">
+<li><b>Düzeltme (Bölüm 15):</b> <code>--allowedTools "Read"</code> salt okuma sağlamaz. Yalnızca izin sormayı atlar, aracı kaldırmaz. Doğru bayrak <code>--tools</code>. Bu, v3.0'daki tek maddi hataydı.</li>
+<li><b>Bölüm 2 genişletildi:</b> üç limit katmanı ve karar ağacı, seat payının Claude chat ve Cowork ile paylaşılması, <code>/usage</code> bloklarının hangisine kimin bakacağı, pencere planlama ve yönetici tarafı.</li>
+<li><b>Yeni Bölüm 3.5 — Envanter Disiplini:</b> plugin ve skill şişmesi. Pratikte en büyük sabit context maliyeti budur ve v3.0'da hiç yoktu.</li>
+<li><b>Yeni Bölüm 17 araçları:</b> <code>/usage</code> içindeki <code>f</code> kısayolu ve <code>/insights</code> komutu. Elle ölçümün bir kısmı artık otomatik.</li>
+<li><b>Bölüm 4'e eklendi:</b> <code>/rename</code> + <code>/resume</code>, <code>/rewind</code>, prompt suggestions maliyeti, <code>/clear</code>'ın sayaçları sıfırlaması.</li>
+<li><b>Bölüm 8 genişletildi:</b> hook yalnızca engellemez, <code>updatedInput</code> ile komutu yeniden yazar.</li>
+<li><b>Yeni Bölüm 19:</b> bu rehberin çalıştırılabilir karşılığı olan konfigürasyon paketi.</li>
+</ol>
+</div>
+
+<h2>İçindekiler</h2>
+<div class="toc"><ol>
+<li>Token Ekonomisinin Temeli</li>
+<li>Plan Limitleri <span class="tag">GENİŞLETİLDİ</span></li>
+<li>Oturum Başlatma Protokolü</li>
+<li>3.5 Envanter Disiplini <span class="tag">YENİ</span></li>
+<li>Oturum İçi Yönetim</li>
+<li>Context Eşikleri</li>
+<li>Model Seçimi</li>
+<li>CLAUDE.md Disiplini</li>
+<li>Hook Sistemi</li>
+<li>Keşfin Sınırlandırılması</li>
+<li>Büyük Projeler: Plan-Queue</li>
+<li>Subagent ve Agent Teams</li>
+<li>Büyük Dosya Stratejisi</li>
+<li>Hata ve Kriz Senaryoları</li>
+<li>Oturum Sonu Protokolü</li>
+<li>Hızlı Başvuru</li>
+<li>Uçtan Uca Örnek</li>
+<li>İki Haftalık Ölçüm</li>
+<li>Resmî Kaynaklar</li>
+<li>Konfigürasyon Paketi <span class="tag">YENİ</span></li>
+</ol></div>
+
+<h2>1. Token Ekonomisinin Temeli</h2>
+<p>Claude Code her mesajda tüm konuşma geçmişini ve ilgili dosyaları yeniden işler. Konuşma uzadıkça her mesajın maliyeti artar. Prompt cache bu maliyeti düşürür, ama ortadan kaldırmaz.</p>
+
+<h3>Temel kavramlar</h3>
+<ul>
+<li><b>Token:</b> Modelin işlediği metin parçası. Girdi, çıktı ve düşünme ayrı ayrı faturalanır.</li>
+<li><b>Context:</b> Modelin o an gördüğü her şey: konuşma, dosyalar, CLAUDE.md, tool tanımları, skill ve MCP sunucu adları.</li>
+<li><b>Cache:</b> Değişmeyen başlangıcın tekrar işlenmesini önler. Başlangıç değişince cache sıfırlanır. Varsayılan ömür 1 saat.</li>
+<li><b>Oturum:</b> Her mesajda tüm geçmiş yeniden gönderilir. Bu yüzden uzun oturum pahalıdır.</li>
+</ul>
+
+<div class="box warn"><span class="lbl">Hangi rakama bakmalısın</span>
+Pro ve Max aboneliğinde <code>/usage</code> Session bloğundaki <b>dolar rakamı faturalama için anlamsızdır</b>; kullanımın abonelik içindedir. Senin bakacağın yer plan çubuklarıdır.
+Aşağıdaki $13/gün ve $150–250/ay verileri <b>kurumsal API dağıtımlarının ortalamasıdır</b>, abonelik kullanıcısı için referans değildir. Kullanıcıların %90'ı aktif günde $30 altında kalıyor. Bu rakamları yalnızca Console (API) ya da bulut sağlayıcı kullanıyorsan kendine uyarla.
+</div>
+
+<table>
+<tr><th style="width:46%">Metrik</th><th>Nereden bakılır</th></tr>
+<tr><td>Plan limiti (5 saat / haftalık)</td><td><code>/usage</code> plan çubukları <b>&larr; abonelikte asıl metrik</b></td></tr>
+<tr><td>Harcamanın kaynağı (skill, subagent, plugin, MCP, /loop)</td><td><code>/usage</code>, "Plan usage breakdown"</td></tr>
+<tr><td>Oturum maliyeti (API kullanımı)</td><td><code>/usage</code>, Session bloğu</td></tr>
+<tr><td>Context doluluğu</td><td>Status line (<code>context_window.used_percentage</code>), <code>/context</code></td></tr>
+<tr><td>Cache durumu (isabet, miss, sıcak/soğuk)</td><td><code>/usage</code>, "Prompt cache (main)" satırı</td></tr>
+<tr><td>Çalışma alışkanlıkları ve sürtünme</td><td><code>/insights</code> &rarr; HTML rapor <span class="tag">YENİ</span></td></tr>
+</table>
+
+<div class="box tip"><span class="lbl">Öneri</span>
+Her oturumun başında <code>/usage</code> ve <code>/context</code> çalıştır, status line'ı aç. Bu üçü olmadan token tüketimini izleyemezsin.
+<code>/usage</code> altında <code>f to fix</code> ipucu görürsen <b>f</b>'ye bas: Claude Code uygulayabildiği önerileri kendisi uygular.
+</div>
+
+<h2>2. Plan Limitleri</h2>
+<p>Claude Code'da tek bir limit yok, <b>üç ayrı katman</b> var ve her birinin çözümü farklıdır. Mesajı okumadan aksiyon almak en sık yapılan hatadır: çoğu kullanıcının ilk refleksi modeli değiştirmektir, bu da yalnızca üç durumdan birinde işe yarar.</p>
+
+<h3>2.1 Üç limit katmanı ve karar ağacı</h3>
+<table>
+<tr><th style="width:26%">Mesaj</th><th style="width:20%">Hangi katman</th><th>Ne yapılır</th></tr>
+<tr><td>"You've hit your <b>Opus</b> limit" / "Sonnet limit"</td><td>Model ailesi</td><td><code>/model</code> ile başka bir aileye geç. Çalışmaya devam edersin. <b>Model değiştirmenin işe yaradığı tek durum budur</b></td></tr>
+<tr><td>"You've hit your <b>session</b> limit" / "<b>weekly</b> limit"</td><td>5 saatlik ya da haftalık pencere, tüm modeller ortak</td><td>Model değiştirmek hiçbir şeyi çözmez. Mesajdaki sıfırlanma saatine bak, otomatik devamı bırak ve bekle, ya da <code>/usage-credits</code></td></tr>
+<tr><td>"<b>spend limit</b>" (individual / org / team budget)</td><td>Harcama tavanı</td><td>Plan limiti değil, usage credits tavanı. Çözüm teknik değil idari: yönetici tavanı yükseltir</td></tr>
+<tr><td>"<b>context</b>" ya da "auto-compact" uyarısı</td><td>Limit değil</td><td>Konuşma context penceresine yaklaşmış. <code>/compact</code> ya da <code>/rename</code> + <code>/clear</code></td></tr>
+</table>
+
+<h3>2.2 Plan türüne göre neyle sınırlısın</h3>
+<table>
+<tr><th style="width:20%">Erişim türü</th><th style="width:34%">Neyle sınırlı</th><th>Nerede yönetilir</th></tr>
+<tr><td><b>Pro / Max</b></td><td>5 saatlik yuvarlanan pencere + haftalık pencere, tüm modeller ortak</td><td><code>/usage</code> plan çubukları, <code>/usage-credits</code></td></tr>
+<tr><td><b>Team / Enterprise</b></td><td>Üye başına seat payı (Standard ya da Premium kademe) + aynı iki pencere. <b>Pay Claude chat ve Cowork ile paylaşılır</b></td><td>claude.ai yönetim konsolu; organizasyon, grup ya da üye düzeyinde harcama limiti</td></tr>
+<tr><td><b>API (Console)</b></td><td>Plan limiti yok, token bazlı fatura</td><td>Workspace harcama limiti ve workspace rate limiti</td></tr>
+<tr><td><b>Bulut</b> (Bedrock, Vertex, Foundry)</td><td>Bulut faturası</td><td>Bulut sağlayıcının bütçe kontrolleri</td></tr>
+</table>
+<div class="box warn"><span class="lbl">Ekipte en sık sorulan sorunun cevabı</span>
+Team ve Enterprise'da seat payı <b>yalnızca Claude Code'a ait değildir</b>; Claude chat ve Cowork ile paylaşılır. Sabah Claude chat'te uzun bir doküman çalışması yapan kişi, öğleden sonra Claude Code'da daha az payla karşılaşır.
+Ayrıca bir kodlama koltuğu bir sohbet koltuğundan fazla tüketir: Claude Code'un her turu dosya içeriği, araç çağrıları ve çok adımlı akıl yürütme taşır. Tek bir debug oturumu bir günlük sohbetten fazla tüketebilir. Bütçelerken ikisini aynı kefeye koymayın.
+</div>
+
+<h3>2.3 /usage ekranını doğru okumak</h3>
+<table>
+<tr><th style="width:30%">Blok</th><th>Ne söyler, kim bakmalı</th></tr>
+<tr><td><b>Plan çubukları</b></td><td>5 saatlik ve haftalık pencerede nerede olduğun. <b>Abonelikte asıl metrik budur</b></td></tr>
+<tr><td><b>Session bloğu (dolar)</b></td><td>Yerel olarak, liste fiyatından hesaplanan tahmin. <b>Pro ve Max'te faturalama için anlamsızdır</b>; kullanım aboneliğin içindedir. Yalnızca API ve bulut kullanıcısı için anlamlı</td></tr>
+<tr><td><b>Prompt cache (main)</b></td><td>İstek sayısı, cache'ten gelen girdi oranı, miss sayısı ve muhtemel nedeni, cache sıcak mı soğuk mu</td></tr>
+<tr><td><b>Plan usage breakdown</b></td><td>Kullanımın kaynağına ayrılmış hali: skill, subagent, plugin, MCP sunucusu, <code>/loop</code> görevleri. Ardından öneri satırları</td></tr>
+</table>
+<p>Öneri satırlarında bir tuzak var: satırdaki yüzde, o değişikliğin <b>tasarrufu</b> değil, kullanımının ne kadarına <b>dokunduğudur</b>. Bir istek birden fazla satıra sayılabildiği için yüzdelerin toplamı 100'ü geçebilir. <code>d</code> ve <code>w</code> tuşlarıyla son 24 saat ile son 7 gün arasında geçilir. Rakamlar bu makinedeki yerel oturum geçmişinden gelir; başka cihazlar ve claude.ai dahil değildir.</p>
+<div class="box tip"><span class="lbl">En pratik tek hareket</span>
+Ekranın altında <code>f to fix 2 of 3</code> gibi bir ipucu görürsen <b><code>f</code></b>'ye bas. Claude Code uygulayabildiği önerileri kendisi uygular: <code>/effort</code> düşürmesi gereken satırları doğrudan çalıştırır, geri kalanlar için Claude'a bir istek verir ve her değişikliği sana gösterir. Bu, onlarca sayfalık optimizasyon disiplininin yerine geçen tek tuştur.
+</div>
+
+<h3>2.4 Limit dolduğunda üç seçenek</h3>
+<table>
+<tr><th style="width:22%">Seçenek</th><th>Detay</th></tr>
+<tr><td><b>1. Bekle</b></td><td>v2.1.234+ sürümlerinde yarıda kalan iş, pencere sıfırlandıktan sonra otomatik devam edebiliyor. Kendiliğinden başlatmadığı durumda <code>/rate-limit-options</code> menüsünden seçilir. Kurumsal tarafta bu davranış <code>autoContinueAtUsageLimit</code> yönetilen ayarıyla filo genelinde kontrol edilir</td></tr>
+<tr><td><b>2. Usage credits</b></td><td><code>/usage-credits</code>. Pro/Max abonesinde claude.ai Settings &gt; Usage açılır (kredi aç/kapat, bakiye, aylık harcama, tavan). Team/Enterprise'da faturalama yetkisi varsa organizasyon ayarları, yoksa onay alıp yöneticiye talep gönderir. <b>Komut <code>/login</code> ile abonelik girişi gerektirir; API anahtarıyla çalışmaz</b></td></tr>
+<tr><td><b>3. Modeli düşür</b></td><td>Yalnızca katman 1 (model ailesi limiti) için geçerli</td></tr>
+</table>
+
+<h3>2.5 Pencereyi yönetmek: asıl beceri</h3>
+<p>Limit yönetiminin püf noktası, limit dolduktan sonra ne yapacağını bilmek değil, <b>pencereyi baştan planlamaktır</b>. 5 saatlik pencere yuvarlanır: 09:00'da başlayan ağır bir oturum 14:00'e kadar payından yer kaplar.</p>
+<table>
+<tr><th style="width:40%">Alışkanlık</th><th>Gerekçe</th></tr>
+<tr><td>Günün en ağır işini pencerenin <b>başına</b> koy</td><td>Mimari karar, büyük refactor, karmaşık debug: Opus + plan modu, yani en pahalı kombinasyon</td></tr>
+<tr><td>Rutin işi pencerenin <b>sonuna</b> bırak</td><td>Dokümantasyon, lint, format, rename: <code>haiku</code> ile yapılır, payından neredeyse hiç yer kaplamaz</td></tr>
+<tr><td>Uzun oturumu açık bırakma</td><td>Her istekte tüm konuşma gider. Sabahtan beri açık bir oturumda sorulan tek satırlık soru, o konuşmanın tamamı kadar pay harcar</td></tr>
+<tr><td>Boşta harcamayı kes</td><td>Bölüm 4.7. Hiçbir şey yazmadığın bir öğleden sonrada payın eriyorsa önce buraya bak</td></tr>
+</table>
+
+<h3>2.6 Yönetici tarafı</h3>
+<table>
+<tr><th style="width:24%">Kurulum</th><th style="width:30%">Harcama nerede görünür</th><th>Kişi bazlı rapor</th></tr>
+<tr><td>Team / Enterprise</td><td>Organizasyon analitiğinde harcama raporu, kullanıcı ve model bazında, CSV, günlük güncellenir</td><td>Enterprise'da Analytics API; Team'de spend report CSV</td></tr>
+<tr><td>API (Console)</td><td>Console kullanım sayfası. İlk kimlik doğrulamasında "Claude Code" workspace'i otomatik oluşur</td><td>Console paneli ve Claude Code Analytics API</td></tr>
+<tr><td>Bulut sağlayıcı</td><td>Bulut faturalama konsolu. <b>Claude Code bulut kullanımından Anthropic'e metrik göndermez</b>, merkezi paneller bu kullanımı kapsamaz</td><td>OpenTelemetry ya da harcamayı anahtar bazında takip eden bir gateway</td></tr>
+</table>
+<p>API organizasyonunda, "Claude Code" workspace'ine rate limit koyarak aracın payını sınırlayabilir ve üretim yüklerini koruyabilirsin. Ekip büyüklüğüne göre kişi başı öneriler:</p>
+<table>
+<tr><th>Ekip</th><th>1-5</th><th>5-20</th><th>20-50</th><th>50-100</th><th>100-500</th><th>500+</th></tr>
+<tr><td><b>TPM / kişi</b></td><td>200k-300k</td><td>100k-150k</td><td>50k-75k</td><td>25k-35k</td><td>15k-20k</td><td>10k-15k</td></tr>
+<tr><td><b>RPM / kişi</b></td><td>5-7</td><td>2.5-3.5</td><td>1.25-1.75</td><td>0.62-0.87</td><td>0.37-0.47</td><td>0.25-0.35</td></tr>
+</table>
+<p>Kişi başı TPM ekip büyüdükçe düşer, çünkü büyük organizasyonlarda eşzamanlı kullanım oranı azalır. Limitler organizasyon düzeyinde uygulandığından, başkaları kullanmazken bir kişi hesaplanan payından geçici olarak fazlasını tüketebilir.</p>
+<div class="box"><span class="lbl">Sözleşmeli fiyatla çalışıyorsan</span>
+Claude Code her maliyet rakamını varsayılan olarak <b>liste fiyatından</b> hesaplar, yani geliştiricinin <code>/usage</code>'da gördüğü rakam faturanızla uyuşmaz. <code>modelPricing</code> yönetilen ayarıyla kendi oranlarınızı girerek bunu düzeltirsiniz; ayar Anthropic'in ne faturalandırdığını değiştirmez, Claude Code'un ne gösterdiğini değiştirir. Yürürlükte olduğunu <code>Total cost</code> satırındaki "at your organization's configured rates" notundan doğrularsınız.
+</div>
+
+<h2 class="pb">3. Oturum Başlatma Protokolü</h2>
+<table>
+<tr><th style="width:5%">#</th><th style="width:22%">Adım</th><th style="width:28%">Komut</th><th>Neden</th></tr>
+<tr><td>1</td><td>Maliyet ve limit</td><td class="k">/usage</td><td>Önceki oturumdan kalan harcamayı ve plan durumunu gör. <code>f</code> ipucu varsa bas</td></tr>
+<tr><td>2</td><td>Context envanteri</td><td class="k">/context</td><td>Kimin yer kapladığını gör: CLAUDE.md, skill, MCP, plugin</td></tr>
+<tr><td>3</td><td>Status line</td><td class="k">/statusline</td><td>Context doluluğu sürekli görünür olsun</td></tr>
+<tr><td>4</td><td>Model</td><td class="k">/model, /config</td><td>Varsayılan Opus 5.5. Görev tipine göre bilinçli seç</td></tr>
+<tr><td>5</td><td>Gereksiz MCP</td><td class="k">/mcp</td><td>Kullanılmayan sunucuları kapat</td></tr>
+<tr><td>6</td><td>Gereksiz plugin</td><td class="k">/plugin manage</td><td>Bölüm 3.5. Adlar her oturumda yükleniyor</td></tr>
+<tr><td>7</td><td>CLAUDE.md</td><td>Dosyayı kontrol et</td><td>Eski ve gereksiz satırları çıkar, 200 satır sınırı</td></tr>
+<tr><td>8</td><td>Görev tanımı</td><td>Tek mesaj</td><td>Parçalı mesaj yerine tek mesaj: daha az toplam token</td></tr>
+<tr><td>9</td><td>Plan modu</td><td class="k">Shift+Tab / --permission-mode plan</td><td>Aşağıdaki karar tablosuna bak</td></tr>
+</table>
+
+<h3>MCP kararı</h3>
+<table>
+<tr><th style="width:46%">Durum</th><th>Aksiyon</th></tr>
+<tr><td>Bu oturumda kullanacaksın</td><td>AÇIK bırak</td></tr>
+<tr><td>Bu oturumda kullanmayacaksın</td><td>KAPAT (<code>/mcp</code>). Gerektiğinde tekrar aç</td></tr>
+<tr><td>Hiç kullanmıyorsun</td><td>KAPAT ve settings'ten kaldır</td></tr>
+<tr><td>Eşdeğer bir CLI var (<code>gh</code>, <code>aws</code>, <code>gcloud</code>)</td><td>MCP'yi kaldır, CLI kullan: tool tanımı maliyeti sıfır</td></tr>
+</table>
+<div class="box"><span class="lbl">Not</span>
+MCP sunucusunun tool tanımları ve talimatları bağlama girer. Tool arama çoğu tanımı erteler, <b>ama sunucu adları ve sunucu talimatları her oturumda yüklenir</b>. Bağlanamayan ya da yetkilendirilmemiş sunucular da yer kaplar.
+</div>
+
+<h3>Plan modu kararı</h3>
+<table>
+<tr><th style="width:44%">Görev</th><th style="width:13%">Plan modu?</th><th>Gerekçe</th></tr>
+<tr><td>Rename, format, basit düzenleme, lint fix</td><td>Hayır</td><td>Doğrudan çalıştır</td></tr>
+<tr><td>Tek dosya bug fix (hata biliniyor)</td><td>Hayır</td><td>Doğrudan düzelt</td></tr>
+<tr><td>Çoklu dosya refactor</td><td><b>Evet</b></td><td>Önce oku, sonra uygula</td></tr>
+<tr><td>Yeni özellik ya da modül</td><td><b>Evet</b></td><td>Plansız deneme-yanılma token israfıdır</td></tr>
+<tr><td>Bug fix (konum belirsiz, çoklu dosya)</td><td><b>Evet</b></td><td>Keşif planlı yapılmalı</td></tr>
+<tr><td>Mimari karar, tasarım</td><td><b>Evet</b></td><td>Plan + Opus. <code>opusplan</code> takma adı bunu tek seferde yapar</td></tr>
+</table>
+
+<h2>3.5 Envanter Disiplini <span class="tag">YENİ</span></h2>
+<p>Bölüm 3 MCP'yi ele alır, ama bugün sabit context maliyetinin en büyük kalemi genellikle <b>plugin ve skill envanteridir</b>. Her oturum başında yüklenen her sunucu adı, her skill tanımı ve her agent tipi, sen hiçbirini kullanmasan da bağlama girer ve <b>her istekte</b> yeniden gönderilir.</p>
+<p>Bu, alışkanlıkla çözülecek bir sorun değil. Bir kez temizlenir, sonra ayda bir gözden geçirilir.</p>
+<table>
+<tr><th style="width:30%">Adım</th><th>Nasıl</th></tr>
+<tr><td>1. Ölç</td><td><code>/context</code>. Çıktıda kimin yer kapladığını oku. İlk bakılacak yer burasıdır, tahmin yürütülmez</td></tr>
+<tr><td>2. Plugin'leri ayıkla</td><td><code>/plugin manage</code>. 30 gündür kullanmadığın her plugin kaldırılır. Gerektiğinde geri kurulur, maliyeti sıfır</td></tr>
+<tr><td>3. MCP'yi ayıkla</td><td><code>/mcp</code>. Bağlanamayan ve yetkilendirilmemiş sunucular da ad olarak yer kaplar; kaldır</td></tr>
+<tr><td>4. CLI'ya geç</td><td><code>gh</code>, <code>aws</code>, <code>gcloud</code>, <code>sentry-cli</code>: per-tool tanım maliyeti yok. MCP eşdeğerini kaldır</td></tr>
+<tr><td>5. CLAUDE.md'yi skill'e taşı</td><td>Nadiren gereken detaylı talimatlar skill'e taşınır: skill çağrıldığında yüklenir, CLAUDE.md her zaman yüklenir</td></tr>
+<tr><td>6. Tipli dilde code intelligence</td><td>"Go to definition" tek çağrı; grep + üç dosya okumanın yerine geçer. Net context tasarrufu</td></tr>
+</table>
+<div class="box tip"><span class="lbl">Kural</span>
+Bir plugin ya da MCP sunucusu ayda en az bir kez işe yaramıyorsa silinir. Envanter, ihtiyaç olduğunda büyütülür; her ihtimale karşı taşınmaz.
+</div>
+
+<h2 class="pb">4. Oturum İçi Yönetim</h2>
+
+<h3>4.1 Prompt konsolidasyonu</h3>
+<p>Her mesaj tüm geçmişin yeniden okunması demektir. Aynı konudaki soruları ve hata bilgisini tek mesajda birleştir. Konu değiştiğinde <code>/clear</code> ile yeni oturum aç.</p>
+
+<h3>4.2 /clear, /rename ve /resume</h3>
+<table>
+<tr><th style="width:44%">Koşul</th><th>Aksiyon</th></tr>
+<tr><td>Yeni bir göreve geçiyorsun</td><td><code>/rename</code> ile oturuma ad ver, sonra <code>/clear</code></td></tr>
+<tr><td>Aynı görevde devam ediyorsun</td><td><code>/clear</code> yapma, context kaybolur</td></tr>
+<tr><td>Context %85 üzerinde, görev bitmedi</td><td>Önce <code>/compact</code>; yetmezse durumu kaydet, <code>/rename</code>, <code>/clear</code>, devam</td></tr>
+<tr><td>Temizlediğin bir işe dönmek gerekti</td><td><code>/resume</code> ile adlandırdığın oturuma dön</td></tr>
+</table>
+<div class="box new"><span class="lbl">v3.1 eklemesi</span>
+"<code>/clear</code> yaparsam her şey kaybolur" endişesi, <code>/rename</code> + <code>/resume</code> ikilisiyle büyük ölçüde ortadan kalkar: <b>adlandır, temizle, gerekirse dön.</b> Bu, "compact mı clear mı" ikileminin pratik cevabıdır.
+Ayrıca <code>/clear</code> artık oturum maliyet sayaçlarını sıfırlar (v2.1.211+). Ölçüm kaydını <b>temizlemeden önce</b> al.
+</div>
+
+<h3>4.3 /compact</h3>
+<p>Düz <code>/compact</code> yerine yönlendirilmiş sıkıştırma kullan. Kalıcı yönlendirme için CLAUDE.md'ye bir <code># Compact instructions</code> bölümü ekle.</p>
+<pre>/compact "Aktif görev, kalan TODO listesi ve son 3 dosya değişikliğini tut"
+
+# CLAUDE.md içinde:
+# Compact instructions
+Test çıktısına ve kod değişikliklerine odaklan.</pre>
+<p>Sıkıştırma da büyük bir istektir: özetlediği konuşmayı okur. Sıfırdan başlamak için <code>/clear</code> daha ucuzdur ve hiçbir şeye mal olmaz.</p>
+
+<h3>4.4 Prompt cache</h3>
+<table>
+<tr><th style="width:50%">Durum</th><th style="width:14%">Cache</th><th>Sonuç</th></tr>
+<tr><td>Ardışık mesajlar; CLAUDE.md, tool tanımları ve model aynı</td><td>İsabet</td><td>Düşük maliyet, yüksek hız</td></tr>
+<tr><td>CLAUDE.md, tool tanımları ya da model değişti</td><td>Miss</td><td>Prefix yeniden işlenir</td></tr>
+<tr><td>Uzun ara verildi (cache ömrü doldu, varsayılan 1 saat)</td><td>Miss</td><td>İlk mesaj pahalı</td></tr>
+<tr><td>Compaction ya da tool sonuçlarının temizlenmesi</td><td>Beklenen yeniden kurulum</td><td>Normaldir, hata değil</td></tr>
+<tr><td><code>/clear</code> sonrası</td><td>Yeni</td><td>Cache sıfırdan kurulur</td></tr>
+</table>
+<div class="box"><span class="lbl">Not</span>
+<code>/usage</code>'daki "Prompt cache (main)" satırı artık miss sayısını, son miss zamanını, cache'in sıcak mı soğuk mu olduğunu ve <b>muhtemel nedeni</b> yazıyor (örn. <code>likely cause: tool definitions changed</code>). Beklenmedik miss'te önce buraya bak, sonra <code>claude update</code> ile sürümü güncelle.
+</div>
+
+<h3>4.5 Shell çıktısı</h3>
+<table>
+<tr><th style="width:42%">Yapma</th><th>Yap</th></tr>
+<tr><td class="k">git log</td><td class="k">git log --oneline -n 10</td></tr>
+<tr><td class="k">cat büyük_dosya.json</td><td class="k">head -50 büyük_dosya.json</td></tr>
+<tr><td class="k">find . -name '*.py'</td><td class="k">find . -name '*.py' -not -path '*/node_modules/*'</td></tr>
+<tr><td class="k">npm test</td><td class="k">npm test 2&gt;&amp;1 | tail -30</td></tr>
+</table>
+<div class="box new"><span class="lbl">Bunu alışkanlığa bırakma</span>
+Bölüm 8'deki <code>updatedInput</code> hook'u bu kırpmayı otomatik yapar: <code>npm test</code> yazsan bile komut, modele gitmeden önce filtrelenmiş haline dönüştürülür. Mekanik kısıt, hatırlamaktan güvenilirdir.
+</div>
+
+<h3>4.6 Erken müdahale</h3>
+<table>
+<tr><th style="width:42%">Gözlem</th><th>Aksiyon</th></tr>
+<tr><td>Model aynı dosyayı 2+ kez okuyor</td><td>Esc ile durdur, dosya ya da fonksiyon referansı ver</td></tr>
+<tr><td>Hatalı düzeltme döngüsü</td><td>Esc ile durdur. Düzelttirmek yerine <b><code>/rewind</code> ya da çift Esc</b> ile checkpoint'e dön, sonra tek mesajda doğru yönlendir</td></tr>
+<tr><td>Context %75'i geçti</td><td><code>/compact</code> (yönlendirilmiş)</td></tr>
+<tr><td>Context %85'i geçti</td><td>Durumu kaydet; <code>/compact</code> ya da <code>/rename</code> + <code>/clear</code></td></tr>
+</table>
+<div class="box new"><span class="lbl">v3.1 eklemesi: yanlış kodu düzeltmek, geri almaktan pahalıdır</span>
+Model yanlış yöne gittiğinde refleks "şunu düzelt" demek olur. Bu, yanlış kodu context'e kalıcı olarak yazar ve üstüne bir tur daha harcar. <code>/rewind</code> checkpoint'e döner; yanlış tur hiç olmamış gibi devam edersin.
+</div>
+
+<h3>4.7 Boşta harcanan token</h3>
+<p>Oturum açık dururken de token harcanabilir. Sebepler ve kapatma yolları:</p>
+<table>
+<tr><th style="width:40%">Kaynak</th><th>Ne yapılır</th></tr>
+<tr><td>Zamanlanmış görevler (<code>/loop</code>) boşta tetiklenir, her seferinde tüm context gider</td><td>İşi bitenleri durdur. <code>/usage</code> breakdown'da "Loops" satırlarına bak</td></tr>
+<tr><td>Diğer oturumlardan gelen mesajlar boşta yeni tur başlatır</td><td><code>crossSessionInbound: hold</code></td></tr>
+<tr><td>Goal check-in'leri boşta tur başlatır</td><td><code>CLAUDE_CODE_GOAL_CHECKIN_MINUTES=0</code></td></tr>
+<tr><td>Prompt suggestions: her yanıttan sonra ek istek <span class="tag">YENİ</span></td><td>Cache okumasıdır, ucuzdur ama sıfır değil. Kullanmıyorsan kapat</td></tr>
+<tr><td>Konuşma özetleme (<code>--resume</code> için)</td><td>Normal, oturum başına tipik olarak $0.04 altı</td></tr>
+</table>
+
+<h2 class="pb">5. Context Eşikleri (başlangıç önerisi)</h2>
+<table>
+<tr><th style="width:18%">Eşik</th><th>Aksiyon</th></tr>
+<tr><td>%0–59</td><td>Normal çalış</td></tr>
+<tr><td>%60–74</td><td>Gereksiz mesaj gönderme, shell çıktısını sınırla</td></tr>
+<tr><td>%75–84</td><td><code>/compact</code> (yönlendirilmiş)</td></tr>
+<tr><td>%85–94</td><td>Görev durumunu kaydet. Devam edilebilecek kadar yer varsa <code>/compact</code>, yoksa <code>/rename</code> + <code>/clear</code></td></tr>
+<tr><td>%95+</td><td>Yeni mesaj gönderme. Durumu kaydet, <code>/clear</code> ile yeni oturum</td></tr>
+</table>
+<div class="box"><span class="lbl">Not</span>
+Status line yüzdesi ile auto-compaction'ın tetiklendiği nokta birebir aynı olmayabilir. Compaction zamanını <code>/context</code> ile doğrula.
+</div>
+
+<h2>6. Model Seçimi</h2>
+<p>Takma adlar: <code>default</code>, <code>best</code>, <code>fable</code>, <code>sonnet</code>, <code>opus</code>, <code>haiku</code>, <code>opusplan</code>. <code>/model</code> ile geçiş yapılır.</p>
+<table>
+<tr><th style="width:34%">Görev</th><th style="width:30%">Model</th><th>Gerekçe</th></tr>
+<tr><td>Rename, format, basit düzenleme, lint</td><td>haiku (Haiku 5.5)</td><td>Hızlı ve ucuz</td></tr>
+<tr><td>Tek dosya bug fix, küçük özellik</td><td>sonnet (Sonnet 5.5)</td><td>Maliyet-performans dengesi</td></tr>
+<tr><td>Çoklu dosya refactor, yeni modül</td><td>opusplan, ya da Sonnet + plan modu</td><td>Plan Opus'ta, uygulama Sonnet'te</td></tr>
+<tr><td>Mimari karar, karmaşık debug</td><td>opus (Opus 5.5)</td><td>En yüksek akıl yürütme</td></tr>
+<tr><td>En zor ve en uzun görevler</td><td>fable / best (Fable 5.1)</td><td>Maliyetini <code>/usage</code>'dan izle</td></tr>
+<tr><td>100K+ token context</td><td>sonnet veya opus</td><td>1M context yerleşik; <code>[1m]</code> gerekmez</td></tr>
+<tr><td>Rutin alt görev</td><td>haiku (subagent frontmatter)</td><td>Subagent istekleri de faturalanır</td></tr>
+</table>
+<div class="box tip"><span class="lbl">Öneri</span>
+Görevi belirle, sonra modeli seç. Varsayılan model Opus 5.5'tir; rutin işlerde <code>/model</code> ile düşür ya da <code>/config</code>'ten varsayılanı değiştir. Ana oturumun modelini değiştirmek, modelini miras alan subagent'ları da etkiler.
+</div>
+<p>Opus 5.5, Sonnet 5.5, Haiku 5.5 ve Fable'da düşünme kapatılamaz; derinliği <code>/effort</code> ile ayarla (<code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code>, <code>max</code>). Sabit düşünme bütçeli modellerde <code>MAX_THINKING_TOKENS=8000</code> ile bütçe düşürülebilir; adaptive modeller bunu yok sayar, orada <code>/effort</code> kullanılır. Haiku 5.5'te 100K token üzerindeki promptlar daha pahalıdır.</p>
+
+<h2>7. CLAUDE.md Disiplini</h2>
+<p>CLAUDE.md her oturumda bağlama yüklenir ve <b>her istekte</b> yeniden gönderilir. Kısa tutulmalıdır.</p>
+<table>
+<tr><th style="width:24%">Kural</th><th>Aksiyon</th></tr>
+<tr><td>Uzunluk</td><td>200 satırın altında tut (resmî öneri)</td></tr>
+<tr><td>İçerik</td><td>Detayı ayrı dosyalara ya da skill'lere koy; yalnızca gerekeni burada tut</td></tr>
+<tr><td>Referans</td><td>Detay için <code>@path/to/file</code> kullan</td></tr>
+<tr><td>Compact talimatı</td><td><code># Compact instructions</code> bölümü: <code>/compact</code>'ta neyin korunacağını söyler</td></tr>
+<tr><td>Tekrarlayan hatalar</td><td>Kısa maddeler halinde ekle</td></tr>
+<tr><td>Taşma</td><td>200 satıra yaklaşınca eski maddeleri <code>docs/lessons-learned.md</code>'ye taşı, <code>@referans</code> bırak</td></tr>
+<tr><td>İş akışı talimatları</td><td>PR review, migration gibi nadir akışları <b>skill'e taşı</b>: skill çağrıldığında yüklenir</td></tr>
+</table>
+<div class="box"><span class="lbl">Not</span>
+<code>/usage</code> breakdown'ı CLAUDE.md'n büyükse bunu bir öneri satırı olarak gösterir (örn. <code>25% Trim ~/code/api/CLAUDE.md · 49k tokens per request</code>). Satırdaki yüzde, o değişikliğin tasarrufu değil, kullanımının ne kadarını etkilediğidir.
+</div>
+
+<h2 class="pb">8. Hook Sistemi</h2>
+<p>Hook'lar belirli olaylarda çalışan komutlardır. <code>.claude/settings.json</code> içinde tanımlanır. Yaygın olaylar: <code>PreToolUse</code>, <code>PostToolUse</code>, <code>Notification</code>, <code>PreCompact</code>, <code>Stop</code>.</p>
+<p>Hook iki şey yapabilir ve rehberin v3.0 sürümü yalnızca birincisini anlatıyordu:</p>
+<ol>
+<li><b>Engelleme:</b> <code>PreToolUse</code>, çıkış kodu <code>2</code> ile ya da JSON içinde <code>permissionDecision: deny</code> ile çağrıyı engeller.</li>
+<li><b>Yeniden yazma <span class="tag">YENİ</span>:</b> <code>PreToolUse</code>, <code>updatedInput</code> ile aracın girdisini değiştirir. Komut modele gitmeden önce filtrelenir. Bu, Bölüm 4.5'teki alışkanlığı mekanik hale getirir.</li>
+</ol>
+<table>
+<tr><th style="width:34%">Senaryo</th><th style="width:24%">Olay</th><th>Ne yapar</th></tr>
+<tr><td>Test çıktısı tüm context'i dolduruyor</td><td>PreToolUse (Bash)</td><td>Komutu yeniden yazar: yalnızca hatalar döner</td></tr>
+<tr><td>Model <code>node_modules/</code> okumaya çalışıyor</td><td>PreToolUse (Read)</td><td>Okumayı engeller</td></tr>
+<tr><td>1500 satırdan büyük dosya tam okunuyor</td><td>PreToolUse (Read)</td><td>Engeller, hedefli okumaya yönlendirir</td></tr>
+<tr><td>Dosya yazıldıktan sonra</td><td>PostToolUse (Edit|Write)</td><td>Lint ve format çalıştırır, çıktıyı sessize alır</td></tr>
+<tr><td>Compaction öncesi</td><td>PreCompact</td><td>Görev durumunu dosyaya yazar</td></tr>
+</table>
+<pre>{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "~/.claude/hooks/filter-test-output.sh" }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "~/.claude/hooks/format-after-edit.sh" }] }
+    ],
+    "PreCompact": [
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/save-state-precompact.sh" }] }
+    ]
+  }
+}</pre>
+<p>Test çıktısını kırpan hook'un özü:</p>
+<pre>input=$(cat); cmd=$(echo "$input" | jq -r '.tool_input.command')
+if [[ "$cmd" =~ ^(npm\ test|pytest|go\ test) ]]; then
+  filtered="$cmd 2>&amp;1 | grep -A 5 -E '(FAIL|ERROR|error:)' | head -100"
+  echo "$input" | jq --arg f "$filtered" \
+    '{hookSpecificOutput:{hookEventName:"PreToolUse",updatedInput:(.tool_input+{command:$f})}}'
+else echo "{}"; fi</pre>
+<div class="box warn"><span class="lbl">Mekanik engelleyici</span>
+<code>PreToolUse</code> hook'u okumayı engeller; model o dosyayı okuyamaz. <code>Notification</code> hook'ları ise hiçbir şeyi engelleyemez.
+Kurduktan sonra <code>/hooks</code> ile göründüğünü doğrula.
+</div>
+
+<h2>9. Keşfin Sınırlandırılması (permissions.deny)</h2>
+<div class="box warn"><span class="lbl">Kural</span>
+Claude Code <code>.claudeignore</code> dosyasını desteklemez. Kısıtı <code>settings.json</code> içindeki <code>permissions.deny</code> ile yap.
+</div>
+<pre>{
+  "permissions": {
+    "deny": [
+      "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)",
+      "Edit(./.env)", "Edit(./.env.*)", "Write(./.env)", "Write(./secrets/**)",
+      "Read(./node_modules/**)", "Read(./dist/**)", "Read(./build/**)",
+      "Read(./coverage/**)", "Read(./**/*.lock)", "Read(./**/*.min.js)"
+    ]
+  }
+}</pre>
+<table>
+<tr><th style="width:18%">Konu</th><th>Doğru yaklaşım</th></tr>
+<tr><td>Yazma</td><td><code>Read</code> deny'ı <code>Write</code> ve <code>Edit</code>'i engellemez. Aynı yollara <code>Edit(...)</code> ve <code>Write(...)</code> deny ekle</td></tr>
+<tr><td>Bash</td><td>Bash kuralları prefix eşleşmesidir ve atlanabilir. Hassas dosyalar için Read/Edit deny'ı tercih et</td></tr>
+<tr><td>Doğrulama</td><td>Kuralı ekledikten sonra <code>.env</code>'i okutarak engelin çalıştığını <b>test et</b>. Reddetmiyorsa kural devrede değil</td></tr>
+</table>
+
+<h2>10. Büyük Projeler: Plan-Queue</h2>
+<table>
+<tr><th style="width:38%">Proje ölçeği</th><th>Yöntem</th></tr>
+<tr><td>Küçük (1–5 dosya, &lt;500 satır)</td><td>Tek oturum</td></tr>
+<tr><td>Orta (5–20 dosya, 500–2000 satır)</td><td>Plan modu + <code>/compact</code></td></tr>
+<tr><td>Büyük (20+ dosya, 2000+ satır)</td><td>Plan-Queue: görevi parçala, her parçayı ayrı oturumda bitir</td></tr>
+<tr><td>Çok büyük (100+ dosya)</td><td>Plan-Queue + subagent ile paralel yürütme</td></tr>
+</table>
+<table>
+<tr><th style="width:8%">Adım</th><th>Aksiyon</th></tr>
+<tr><td>1</td><td>Görevi 5–10 bağımsız alt göreve böl; her birini bir görev listesine yaz</td></tr>
+<tr><td>2</td><td>Alt görev 1'i tek oturumda başlat</td></tr>
+<tr><td>3</td><td>Context %75'e ulaşınca <code>/compact</code>; kalan görevleri kontrol et</td></tr>
+<tr><td>4</td><td>Alt görev bitince işaretle, sonrakine geç</td></tr>
+<tr><td>5</td><td>Oturum sonunda <code>/rename</code> + <code>/clear</code>, yeni oturumda listeden devam et</td></tr>
+</table>
+
+<h2 class="pb">11. Subagent ve Agent Teams</h2>
+<table>
+<tr><th style="width:18%"></th><th style="width:41%">Subagent</th><th>Agent teams (deneysel)</th></tr>
+<tr><td>Context</td><td>İzole, bağımsız</td><td>Her ajan ayrı pencere</td></tr>
+<tr><td>Model</td><td>Ana oturum modelini miras alır; frontmatter'da değişir</td><td>Teammate için Sonnet önerilir</td></tr>
+<tr><td>Token etkisi</td><td>Yalnızca kendi görevi kadar</td><td>Plan modunda yaklaşık <b>7x</b></td></tr>
+<tr><td>Açılış</td><td>Varsayılan olarak arka planda</td><td>Varsayılan kapalı: <code>CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code></td></tr>
+<tr><td>Sınır</td><td>Varsayılan 20 eşzamanlı subagent</td><td>Ekibi küçük tut, işi bitince kapat</td></tr>
+<tr><td>Spawn prompt'u</td><td>Kısa tut</td><td>Teammate CLAUDE.md, MCP ve skill'leri otomatik yükler; prompt'a yazdığın her şey üstüne biner</td></tr>
+</table>
+<h3>Yerleşik subagent'lar</h3>
+<table>
+<tr><th style="width:26%">Ad</th><th style="width:22%">Model</th><th>Amaç</th></tr>
+<tr><td>Explore</td><td>Ana model</td><td>Hızlı, yalnızca okuma (Write ve Edit kapalı)</td></tr>
+<tr><td>Plan</td><td>Ana model</td><td>Plan modunda salt okuma araştırması</td></tr>
+<tr><td>general-purpose</td><td>Ana model</td><td>Tüm araçlar, çok adımlı görevler</td></tr>
+</table>
+<p>Örnek: <code>.claude/agents/log-analyzer.md</code></p>
+<pre>---
+name: log-analyzer
+description: Büyük log dosyalarını tarar, yalnızca hata özetini döndürür
+tools: Bash, Read, Grep
+model: haiku
+maxTurns: 8
+---
+
+Verilen dosyayı ASLA tam okuma. Sırayla:
+1. wc -l ve du -h ile boyuta bak.
+2. grep -n -E '(ERROR|FATAL|Exception|FAIL)' ile hataları bul.
+3. En fazla 10 benzersiz hata türünü örnek satır numarasıyla özetle.
+Çıktı 20 satırı geçmesin.</pre>
+<div class="box"><span class="lbl">Not</span>
+Subagent'ların istekleri de faturalanır. Asıl kazanç, <b>gürültülü çıktının ana oturum context'ine hiç girmemesidir</b>: 10.000 satırlık log subagent'ın context'inde kalır, ana oturuma 20 satırlık özet döner. Rutin işi <code>haiku</code>'ya ver, sayıyı sınırlı tut.
+</div>
+
+<h2>12. Büyük Dosya Stratejisi</h2>
+<table>
+<tr><th style="width:42%">Senaryo</th><th>Komut</th></tr>
+<tr><td>İlk N satır</td><td class="k">head -100 dosya.json</td></tr>
+<tr><td>Son N satır</td><td class="k">tail -50 dosya.log</td></tr>
+<tr><td>Satır aralığı</td><td class="k">sed -n '100,200p' dosya.py</td></tr>
+<tr><td>Kelimeyi içeren satırlar</td><td class="k">grep -n 'hata' dosya.log</td></tr>
+<tr><td>JSON'da belirli alan</td><td class="k">jq '.users[:5]' data.json</td></tr>
+<tr><td>Boyut kontrolü</td><td class="k">wc -l dosya.py &amp;&amp; du -h dosya.py</td></tr>
+</table>
+<table>
+<tr><th style="width:28%">Boyut</th><th>Aksiyon</th></tr>
+<tr><td>&lt; 100 satır</td><td>Doğrudan oku</td></tr>
+<tr><td>100–500 satır</td><td>İlgili bölümü belirle, o bölümü oku</td></tr>
+<tr><td>500+ satır</td><td><code>grep</code>, <code>sed</code>, <code>head</code> ya da <code>tail</code> ile cerrahi oku</td></tr>
+<tr><td>PDF, xlsx, resim</td><td>Önce içeriğini çıkar (<code>pdftotext</code>, csvkit, Python)</td></tr>
+<tr><td>Çok büyük log</td><td>Subagent'a devret (Bölüm 11)</td></tr>
+</table>
+
+<h2>13. Hata ve Kriz Senaryoları</h2>
+<table>
+<tr><th style="width:34%">Senaryo</th><th>Aksiyon</th></tr>
+<tr><td>Model döngüye girmiş</td><td>Esc ile durdur. <code>/rewind</code> ile checkpoint'e dön, hatayı tek cümleyle yaz, spesifik referans ver</td></tr>
+<tr><td>Context patlaması (yanıtlar kısaldı, talimat atlanıyor)</td><td>Görev durumunu kaydet, <code>/rename</code>, <code>/clear</code> ile yeni oturum</td></tr>
+<tr><td>Limit mesajı</td><td><code>/usage</code> ile kontrol et. "Opus limit" ise <code>/model</code> ile aile değiştir. Session ya da weekly ise bekle ya da <code>/usage-credits</code></td></tr>
+<tr><td>Maliyet beklenenden yüksek</td><td><code>/usage</code> breakdown'a bak (skill, subagent, plugin, MCP, loop), en büyük payı kapat. <code>f</code> ipucu varsa bas</td></tr>
+<tr><td>Cache sürekli miss</td><td>"Prompt cache (main)" satırındaki muhtemel nedeni oku; <code>claude update</code></td></tr>
+<tr><td>Boştayken token harcanıyor</td><td>Bölüm 4.7</td></tr>
+<tr><td>Her oturum baştan yavaş ve pahalı başlıyor</td><td>Bölüm 3.5: envanter şişmiş. <code>/context</code> ile ölç</td></tr>
+</table>
+
+<h2>14. Oturum Sonu Protokolü</h2>
+<table>
+<tr><th style="width:8%">#</th><th>Adım</th></tr>
+<tr><td>1</td><td><code>/usage</code> ile oturum harcamasını <b>kaydet</b>. <code>/clear</code> sayaçları sıfırlar, bu yüzden sıra önemlidir</td></tr>
+<tr><td>2</td><td>Tamamlanmamış işleri görev listesinde işaretle</td></tr>
+<tr><td>3</td><td>Tekrarlayan bir hata varsa CLAUDE.md'ye ekle (200 satır sınırı)</td></tr>
+<tr><td>4</td><td>Açık <code>/loop</code>, subagent ya da teammate kaldıysa kapat</td></tr>
+<tr><td>5</td><td><code>/rename</code> ile oturuma ad ver, sonra <code>/clear</code></td></tr>
+</table>
+
+<h2 class="pb">15. Hızlı Başvuru</h2>
+<h3>Komutlar</h3>
+<table>
+<tr><th style="width:26%">Komut</th><th>Ne yapar</th></tr>
+<tr><td class="k">/usage</td><td>Plan limitleri, oturum maliyeti, cache ve harcama dökümü. <code>f</code> ile önerileri uygular, <code>d</code>/<code>w</code> ile 24 saat / 7 gün</td></tr>
+<tr><td class="k">/context</td><td>Context'te neyin yer kapladığını gösterir</td></tr>
+<tr><td class="k">/insights</td><td>Son oturumları analiz eder, HTML rapor üretir <span class="tag">YENİ</span></td></tr>
+<tr><td class="k">/clear</td><td>Konuşmayı temizler, oturum sayaçlarını sıfırlar</td></tr>
+<tr><td class="k">/rename, /resume</td><td>Oturuma ad verir, sonra geri döner <span class="tag">YENİ</span></td></tr>
+<tr><td class="k">/rewind</td><td>Konuşmayı ve kodu önceki checkpoint'e döndürür <span class="tag">YENİ</span></td></tr>
+<tr><td class="k">/compact [talimat]</td><td>Context'i özetler</td></tr>
+<tr><td class="k">/model, /effort, /config</td><td>Model, düşünme derinliği, varsayılanlar</td></tr>
+<tr><td class="k">/mcp, /plugin manage</td><td>MCP sunucuları ve plugin envanteri</td></tr>
+<tr><td class="k">/statusline</td><td>Durum çubuğunu ayarlar</td></tr>
+<tr><td class="k">/permissions, /hooks, /agents</td><td>İzin kuralları, kayıtlı hook'lar, subagent'lar</td></tr>
+<tr><td class="k">/usage-credits</td><td>Plan dışı kullanım ayarları</td></tr>
+</table>
+
+<h3>Headless (claude -p)</h3>
+<div class="box warn"><span class="lbl">v3.0'daki hata ve düzeltmesi</span>
+v3.0'da <code>--allowedTools "Read"</code> için "salt okuma, dosya değiştirilemez" yazıyordu. <b>Bu yanlıştır.</b>
+<code>--allowedTools</code> aracı kaldırmaz, yalnızca o araç için <b>izin sormayı atlar</b>. Model <code>Edit</code>'i yine çağırabilir; yalnızca onay istenir. Salt okuma garantisi vermez.
+Aracı gerçekten kaldırmak için <code>--tools</code> ya da <code>--disallowedTools</code> kullanılır.
+</div>
+<table>
+<tr><th style="width:52%">Komut</th><th>Ne yapar</th></tr>
+<tr><td class="k">claude -p "Analiz" --tools "Read"</td><td><b>Gerçek salt okuma:</b> diğer yerleşik araçlar kaldırılır</td></tr>
+<tr><td class="k">claude -p "Analiz" --disallowedTools "Edit,Write"</td><td>Deny kuralı: bu araçlar çağrılamaz</td></tr>
+<tr><td class="k">claude -p "Görev" --tools "Read" --disallowedTools "mcp__*"</td><td><code>--tools</code> MCP'yi etkilemez; MCP'yi de kapatmak için ikisi birlikte</td></tr>
+<tr><td class="k">claude -p "Görev" --allowedTools "Read,Edit,Bash"</td><td>Bu araçlar <b>izin sormadan</b> çalışır. Kısıtlama değil, onay atlamadır</td></tr>
+<tr><td class="k">claude -p "Görev" --max-budget-usd 2</td><td>Harcama tavanı (yalnızca print modu). Subagent harcaması da sayılır; tavan aşılabilir, pay bırak</td></tr>
+<tr><td class="k">claude -p "Görev" --max-turns 3</td><td>Tur sınırı (yalnızca print modu)</td></tr>
+<tr><td class="k">claude --strict-mcp-config --mcp-config ./mcp.json</td><td>Yalnızca belirtilen MCP yapılandırması kullanılır</td></tr>
+</table>
+
+<h2>16. Uçtan Uca Örnek: Bir Görevin Yönetimi</h2>
+<p>Örnek görev: bir kayıt endpoint'ine e-posta doğrulaması eklemek. Route, validator ve testler olmak üzere üç dosya değişiyor.</p>
+<table>
+<tr><th style="width:17%">Adım</th><th style="width:47%">Ne yapılır</th><th>Neden</th></tr>
+<tr><td>1. Başlangıç</td><td><code>/usage</code>, <code>/context</code>, <code>/statusline</code>. Bu iş için gerekmeyen MCP ve plugin'leri kapat</td><td>Harcamayı ve bağlamı baştan bil</td></tr>
+<tr><td>2. Plan</td><td>Shift+Tab ile plan moduna geç. "Üç dosyayı listele, hangi değişikliği yapacağını yaz, henüz düzenleme yapma" de</td><td>Yanlış yönde yazılmış kod, yeniden yazmaktan pahalıdır</td></tr>
+<tr><td>3. Onay ve uygulama</td><td>Planı gözden geçir, onayla. Plan için Opus, uygulama için Sonnet (<code>opusplan</code> bunu tek seferde yapar)</td><td>Pahalı model yalnızca karar gereken yerde çalışır</td></tr>
+<tr><td>4. Test</td><td>Hook kuruluysa <code>npm test</code> yeter; kuruluysa değil, elle: <code>npm test 2&gt;&amp;1 | tail -30</code></td><td>Tüm test çıktısı bağlama girmez</td></tr>
+<tr><td>5. Yanlış yön</td><td>Model yanlış dosyayı değiştirdiyse düzelttirme: Esc, sonra <code>/rewind</code></td><td>Geri almak, düzeltmekten ucuzdur</td></tr>
+<tr><td>6. Context %75</td><td><code>/compact "Aktif görev: e-posta doğrulama. Değişen dosyalar: route, validator, testler. Kalan: hata mesajları"</code></td><td>Görevin özü korunur, geri kalanı atılır</td></tr>
+<tr><td>7. Görev bitti</td><td><code>/usage</code> ile harcamayı <b>kaydet</b>, sonra <code>/rename</code> + <code>/clear</code></td><td>Sayaçlar sıfırlanır; eski bağlam sonraki işe yük olur</td></tr>
+<tr><td>8. Rutin iş</td><td>Dokümantasyon ya da lint gibi işleri haiku ile yap</td><td>Her iş için en pahalı model gerekmez</td></tr>
+</table>
+<div class="box"><span class="lbl">Not</span>
+Örneğin amacı adımları birebir uygulamak değildir. Aynı sıralamayı, yani önce plan, sonra küçük parçalar, sonra kontrollü sıkıştırma ve temiz başlangıç, kendi görevinde kullan.
+</div>
+
+<h2 class="pb">17. İki Haftalık Ölçüm</h2>
+<p>Kurallar yalnızca kendi verinle doğrulanırsa işe yarar. İki hafta boyunca aşağıdaki kaydı tut.</p>
+<div class="box new"><span class="lbl">v3.1: ölçümün yarısı artık otomatik</span>
+<b><code>/insights</code></b> son 200 oturumu analiz edip <code>~/.claude/usage-data/report.html</code> adresine bir rapor yazar: ne üzerinde çalıştığın, yanlış anlaşılan istekler, sürtünme noktaları ve öneriler. Haftada bir çalıştır.
+<b><code>/usage</code> breakdown</b> ise kullanımının %10'undan fazlasını etkileyen davranışlar için satır satır öneri verir; <code>f</code> ile uygulanabilenleri Claude Code kendisi uygular.
+Elle tutulan kayıt bunların yerine geçmez, <b>yönünü</b> gösterir: hangi görev tipinde hangi alışkanlık pahalı.
+</div>
+<table>
+<tr><th>Tarih</th><th>Görev tipi</th><th>Model</th><th>/usage plan %</th><th>Plan modu?</th><th>compact / clear?</th></tr>
+<tr><td>Pzt</td><td>Bug fix</td><td>Sonnet</td><td>%12</td><td>H</td><td>H</td></tr>
+<tr><td>Pzt</td><td>Yeni özellik</td><td>Opus</td><td>%31</td><td>E</td><td>E</td></tr>
+<tr><td>Sal</td><td>Dokümantasyon</td><td>Opus</td><td>%8</td><td>H</td><td>H</td></tr>
+</table>
+<p style="font-size:8.2pt;color:#666;margin-top:-6px">Örnek satırlar, kaydın nasıl tutulacağını göstermek içindir. Kendi değerlerini yaz.</p>
+<h3>Ritim</h3>
+<ul>
+<li><b>Her oturum sonunda:</b> tarih, görev tipi, model, <code>/usage</code> plan yüzdesi, plan modu ve compact/clear kullanımı. Kaydı <b><code>/clear</code>'dan önce</b> al. Dakika tutulmaz; amaç yüzde değil yön görmektir.</li>
+<li><b>Haftada bir:</b> <code>/insights</code> çalıştır. En pahalı üç oturumu seç ve her biri için sor: plan modu kullanılmış mıydı? Context %85'i geçtikten sonra mı devam edildi? Hangi model gereksiz seçildi? Yanıtlardan biri değişiklik gerektiriyorsa <b>tek bir alışkanlık</b> değiştirilir, hepsi birden değil.</li>
+<li><b>İki hafta sonunda:</b> harcamayı en çok artıran üç davranış belirlenir ve sonraki iki hafta yalnızca bunlar üzerinde çalışılır. Harcama değişmediyse rehberin ilgili önerisi kendi ortamında geçerli değildir ve atlanabilir.</li>
+</ul>
+<div class="box"><span class="lbl">Not</span>
+Yüzdeler aynı görev tipinde karşılaştırıldığında anlamlıdır. Bug fix'i yeni özellikle karşılaştırmak yanıltıcıdır.
+</div>
+
+<h2>18. Resmî Kaynaklar</h2>
+<ul>
+<li><b>code.claude.com/docs/en/costs</b>: maliyet, <code>/usage</code>, <code>f</code> kısayolu, <code>/insights</code>, cache, agent teams, boşta harcama</li>
+<li><b>code.claude.com/docs/en/model-config</b>: takma adlar, 1M context, effort, varsayılan model</li>
+<li><b>code.claude.com/docs/en/hooks</b>: hook olayları, engelleme ve <code>updatedInput</code></li>
+<li><b>code.claude.com/docs/en/sub-agents</b>: subagent modeli ve frontmatter</li>
+<li><b>code.claude.com/docs/en/cli-reference</b>: bayraklar, <code>--tools</code> ve <code>--allowedTools</code> ayrımı</li>
+<li><b>code.claude.com/docs/en/settings-reference</b>: <code>permissions</code>, <code>crossSessionInbound</code>, <code>modelPricing</code></li>
+<li><b>code.claude.com/docs/en/prompt-caching</b>: cache ömrü ve cache'i geçersiz kılan eylemler</li>
+</ul>
+
+<h2>19. Konfigürasyon Paketi <span class="tag">YENİ</span></h2>
+<p>Bu rehberin önerilerinin bir kısmı alışkanlıktır, bir kısmı ise <b>ayara dönüştürülebilir</b>. Dönüştürülebilenler alışkanlığa bırakılmamalıdır. Paketin içeriği:</p>
+<table>
+<tr><th style="width:34%">Dosya</th><th>Ne yapar</th></tr>
+<tr><td class="k">settings.json</td><td>21 maddelik deny listesi (Read + Edit + Write), üç hook kaydı, boşta token harcamasını kapatan ayarlar</td></tr>
+<tr><td class="k">hooks/filter-test-output.sh</td><td><code>npm test</code> / <code>pytest</code> / <code>go test</code> komutunu otomatik kırpar (Bölüm 4.5 ve 8)</td></tr>
+<tr><td class="k">hooks/block-noisy-paths.sh</td><td>Gürültü dizinlerini ve 1500 satır üstü tam okumayı engeller (Bölüm 9 ve 12)</td></tr>
+<tr><td class="k">hooks/format-after-edit.sh</td><td>Yazma sonrası sessiz format; başarılı lint context'e girmez</td></tr>
+<tr><td class="k">hooks/save-state-precompact.sh</td><td>Compaction öncesi durumu <code>.claude/state/</code> içine yazar (Bölüm 4.3)</td></tr>
+<tr><td class="k">agents/lint-checker.md</td><td>haiku, rutin lint (Bölüm 11)</td></tr>
+<tr><td class="k">agents/log-analyzer.md</td><td>haiku, büyük log taraması ana context'e girmez (Bölüm 11 ve 12)</td></tr>
+<tr><td class="k">CLAUDE.md.ornek</td><td>26 satırlık iskelet + Compact instructions (Bölüm 7)</td></tr>
+<tr><td class="k">olcum.csv</td><td>İki haftalık ölçüm kaydı (Bölüm 17)</td></tr>
+</table>
+<h3>Kurulum</h3>
+<pre>mkdir -p ~/.claude/hooks ~/.claude/agents
+cp hooks/*.sh ~/.claude/hooks/ &amp;&amp; chmod +x ~/.claude/hooks/*.sh
+cp agents/*.md ~/.claude/agents/
+# settings.json: mevcut ~/.claude/settings.json ile BİRLEŞTİR, üzerine yazma
+cp CLAUDE.md.ornek &lt;proje&gt;/CLAUDE.md    # doldur, 200 satırı aşma</pre>
+<h3>Doğrulama</h3>
+<ul>
+<li><code>/hooks</code> &rarr; üç hook görünmeli</li>
+<li><code>/permissions</code> &rarr; deny listesi görünmeli</li>
+<li><b>Engeli test et:</b> ".env dosyasını oku" de. Reddetmeli. Reddetmiyorsa kural devrede değil</li>
+<li><code>/agents</code> &rarr; iki subagent listelenmeli</li>
+<li><code>/context</code> &rarr; temel ölçümü not et; bir hafta sonra karşılaştır</li>
+</ul>
+<div class="box tip"><span class="lbl">Sıralama</span>
+Hepsini birden açma. Önce deny listesi ve <code>filter-test-output</code>: en büyük kazanç, en az risk. Bir hafta sonra <code>PreCompact</code> ve subagent'ları ekle. Her eklemede <code>/context</code> ile ölç; ölçmediğin değişiklik iyileştirme değil, tahmindir.
+</div>
+
+<div class="meta" style="margin-top:22px">
+Claude Code Token Yönetimi — Pratik Kılavuz v3.1 · Ekim 2026 · Referans: Claude Code v2.1.305+<br>
+v3.0'daki tüm doğrulanmış içerik korunmuştur. Değişiklikler ilk sayfadaki değişiklik kutusunda listelenmiştir.
+</div>
+
+</body></html>
