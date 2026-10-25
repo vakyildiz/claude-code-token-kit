@@ -85,18 +85,10 @@ Bir hafta sonra `PreCompact` ve subagent'ları ekle. Her eklemede `/context` ile
 ihracat süreçlerine destek veriyor; aynı zamanda bir ilaç ve medikal şirketler grubunda
 iş geliştirme direktörü olarak çalışıyor.
 
-Yapay zekâ araçlarının kurumsal kullanımı, süreç tasarımı ve verimlilik üzerine düzenli
-yazıyor: **[volkanakyildiz.com](https://www.volkanakyildiz.com)**
+Yapay zekâ araçlarının kurumsal kullanımı, süreç tasarımı ve verimlilik üzerine
+düzenli yazıyor. Bu rehberin güncellemeleri ve diğer yazılar:
 
-## Topluluk
-
-Bu rehberi hazırlayan Volkan Akyıldız'ın Skool topluluğu:
-
-👉 **[Topluluğa katıl](https://www.skool.com/doa/about?ref=33a883fee0734526861be62511d24ed4)**
-
-<sub>Şeffaflık notu: yukarıdaki bağlantı bir referans bağlantısıdır. Bu bağlantı üzerinden
-üye olmanız durumunda yazara komisyon ödenir. Katılım kararınızı rehberin ve bu paketin
-size sağladığı faydaya göre verin.</sub>
+👉 **[www.volkanakyildiz.com.tr](https://www.volkanakyildiz.com.tr)**
 
 ## Katkı
 
