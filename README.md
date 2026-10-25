@@ -90,7 +90,7 @@ yazıyor: **[volkanakyildiz.com](https://www.volkanakyildiz.com)**
 
 ## Topluluk
 
-Rehberin güncellemeleri, soru-cevap ve pratik uygulama örnekleri için Skool topluluğuna katılın:
+Bu rehberi hazırlayan Volkan Akyıldız'ın Skool topluluğu:
 
 👉 **[Topluluğa katıl](https://www.skool.com/doa/about?ref=33a883fee0734526861be62511d24ed4)**
 
