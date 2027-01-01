@@ -19,6 +19,7 @@ CLAUDE.md                     her oturumda otomatik okunan protokol (29 satır)
 settings.json                 deny listesi + hook kayıtları + boşta token kapatma
 hooks/                        4 hook scripti
 agents/                       2 subagent (haiku)
+.claude/skills/ponytail/      bu depoda açılan oturumlar için Ponytail becerisi (üçüncü taraf, v5.4.0)
 kurulum/setup.sh              bulut konteyneri setup script'i
 rehber/rehber-v3.1.html       rehberin kaynağı
 rehber/*.pdf                  rehber v3.1, 20 sayfa
@@ -100,4 +101,5 @@ sonuç, rehberi herkes için daha doğru hale getirir.
 ## Lisans
 
 Kod (`hooks/`, `agents/`, `kurulum/`, `settings.json`): [MIT](LICENSE)
+Ponytail becerisi (`.claude/skills/ponytail/`): [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) v5.4.0, [MIT](.claude/skills/ponytail/LICENSE)
 Dokümanlar (`rehber/`, `*.md`): CC BY 4.0 — atıfla serbestçe paylaşılabilir ve uyarlanabilir.
